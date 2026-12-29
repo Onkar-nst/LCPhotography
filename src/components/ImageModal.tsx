@@ -1,156 +1,139 @@
-import React, { useState, useEffect, useRef, useCallback, memo } from "react";
-import { X, ChevronLeft, ChevronRight } from "lucide-react";
-import { Image } from "../types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { lockScroll, unlockScroll } from "../lib/scroll";
+import { altFor } from "./PortfolioSection";
+import type { Photo } from "../lib/photos";
 
-interface ImageModalProps {
-  photos: Image[];
-  currentIndex: number;
+type Props = {
+  photos: Photo[];
+  start: number;
+  /** Where the click landed: the viewer opens and closes like an iris from here. */
+  origin: { x: number; y: number };
   onClose: () => void;
-}
+};
 
-const Thumbnail = memo(
-  ({
-    photo,
-    index,
-    isActive,
-    onClick,
-    refCallback,
-  }: {
-    photo: Image;
-    index: number;
-    isActive: boolean;
-    onClick: (i: number) => void;
-    refCallback: (el: HTMLButtonElement | null) => void;
-  }) => (
-    <button
-      ref={refCallback}
-      onClick={() => onClick(index)}
-      className={`flex-shrink-0 w-16 h-16 md:w-20 md:h-20 rounded-md overflow-hidden border-2 transition-all duration-200 ${
-        isActive ? "border-blue-500 scale-105" : "border-transparent hover:border-gray-400"
-      }`}
-      type="button"
-      aria-label={`Go to image ${index + 1}`}
-    >
-      <img src={photo.url} alt={photo.title} className="w-full h-full object-cover" loading="lazy" />
-    </button>
-  )
-);
+const control = "grid h-12 w-12 place-items-center rounded-full bg-paper text-ink transition-colors hover:bg-red hover:text-paper";
 
-const ImageModal: React.FC<ImageModalProps> = ({ photos, currentIndex = 0, onClose }) => {
-  const [currentImageIndex, setCurrentImageIndex] = useState(currentIndex);
-  const thumbRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const thumbnailsRef = useRef<HTMLDivElement | null>(null);
+export default function ImageModal({ photos, start, origin, onClose }: Props) {
+  const [[index, direction], setView] = useState<[number, number]>([start, 0]);
+  const dialog = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const photo = photos[index];
+  const at = `${origin.x}px ${origin.y}px`;
 
-  /** Update current index when prop changes */
-  useEffect(() => setCurrentImageIndex(currentIndex), [currentIndex]);
-
-  /** Keyboard navigation */
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if (e.key === "ArrowRight") setCurrentImageIndex((prev) => (prev + 1) % photos.length);
-      if (e.key === "ArrowLeft") setCurrentImageIndex((prev) => (prev - 1 + photos.length) % photos.length);
-    },
-    [onClose, photos.length]
+  const step = useCallback(
+    (by: number) => setView(([i]) => [(i + by + photos.length) % photos.length, by]),
+    [photos.length]
   );
 
   useEffect(() => {
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [handleKeyDown]);
+    const opener = document.activeElement as HTMLElement | null;
+    dialog.current?.focus();
+    lockScroll();
+    return () => {
+      unlockScroll();
+      opener?.focus({ preventScroll: true });
+    };
+  }, []);
 
-  /** Scroll active thumbnail into view */
   useEffect(() => {
-    const el = thumbRefs.current[currentImageIndex];
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
-    }
-  }, [currentImageIndex]);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight") step(1);
+      if (e.key === "ArrowLeft") step(-1);
+      if (e.key === "Tab") {
+        // Keep focus inside the viewer.
+        const items = [...dialog.current!.querySelectorAll<HTMLElement>("button")];
+        const last = items[items.length - 1];
+        const active = document.activeElement;
+        if (e.shiftKey && (active === items[0] || active === dialog.current)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          items[0].focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose, step]);
 
-  if (!photos || photos.length === 0) return null;
-  const currentPhoto = photos[currentImageIndex];
+  useEffect(() => {
+    strip.current?.children[index]?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }, [index]);
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/90"
-      onClick={onClose}
+  return createPortal(
+    <motion.div
+      ref={dialog}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Photograph viewer"
+      tabIndex={-1}
+      className="fixed inset-0 z-[60] flex flex-col bg-ink text-paper outline-none"
+      initial={{ clipPath: `circle(0px at ${at})` }}
+      animate={{ clipPath: `circle(${Math.hypot(innerWidth, innerHeight)}px at ${at})` }}
+      exit={{ clipPath: `circle(0px at ${at})` }}
+      transition={{ duration: 0.7, ease: [0.7, 0, 0.2, 1] }}
     >
-      {/* Close button */}
-      <button
-        onClick={onClose}
-        className="absolute top-4 right-4 z-10 bg-black/70 hover:bg-black/90 text-white p-2 rounded-full"
-        type="button"
-        aria-label="Close"
-      >
-        <X size={28} />
-      </button>
+      <div className="flex items-center justify-between p-4 sm:p-6">
+        <p className="text-base font-medium tabular-nums" aria-live="polite">
+          {photo.category && <span className="mr-3 font-bold">{photo.category}</span>}
+          {index + 1} / {photos.length}
+        </p>
+        <button type="button" onClick={onClose} className={control} aria-label="Close"><X size={22} /></button>
+      </div>
 
-      {/* Image */}
-      <div
-        className="relative flex items-center justify-center w-full flex-1 max-h-screen"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        <AnimatePresence initial={false} custom={direction}>
+          <motion.img
+            key={photo.id}
+            src={photo.url}
+            alt={altFor(photo)}
+            custom={direction}
+            variants={{
+              enter: (d: number) => ({ x: `${d * 60}%`, opacity: 0, scale: 0.85 }),
+              centre: { x: 0, opacity: 1, scale: 1 },
+              leave: (d: number) => ({ x: `${d * -60}%`, opacity: 0, scale: 0.85 }),
+            }}
+            initial="enter"
+            animate="centre"
+            exit="leave"
+            transition={{ type: "spring", stiffness: 260, damping: 30 }}
+            drag="x"
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={0.5}
+            onDragEnd={(_, info) => {
+              if (Math.abs(info.offset.x) > 80) step(info.offset.x < 0 ? 1 : -1);
+            }}
+            className="absolute inset-0 m-auto max-h-full max-w-full cursor-grab object-contain active:cursor-grabbing sm:max-w-[calc(100%-10rem)]"
+          />
+        </AnimatePresence>
         {photos.length > 1 && (
-          <button
-            onClick={() => setCurrentImageIndex((prev) => (prev - 1 + photos.length) % photos.length)}
-            className="absolute left-4 top-1/2 -translate-y-1/2 z-10 bg-black/60 hover:bg-black/90 text-white p-2 rounded-full"
-            type="button"
-            aria-label="Previous"
-          >
-            <ChevronLeft size={40} />
-          </button>
-        )}
-
-        <img
-          src={currentPhoto.url}
-          alt={currentPhoto.title}
-          className="rounded-lg shadow-2xl object-contain max-h-[calc(95vh-110px)] max-w-full transition-all mx-auto"
-        />
-
-        {photos.length > 1 && (
-          <button
-            onClick={() => setCurrentImageIndex((prev) => (prev + 1) % photos.length)}
-            className="absolute right-4 top-1/2 -translate-y-1/2 z-10 bg-black/60 hover:bg-black/90 text-white p-2 rounded-full"
-            type="button"
-            aria-label="Next"
-          >
-            <ChevronRight size={40} />
-          </button>
+          <>
+            <button type="button" onClick={() => step(-1)} className={`${control} absolute left-6 top-1/2 -translate-y-1/2 max-sm:hidden`} aria-label="Previous photograph"><ChevronLeft /></button>
+            <button type="button" onClick={() => step(1)} className={`${control} absolute right-6 top-1/2 -translate-y-1/2 max-sm:hidden`} aria-label="Next photograph"><ChevronRight /></button>
+          </>
         )}
       </div>
 
-      {/* Thumbnails */}
-      {photos.length > 1 && (
-        <div
-          className="fixed left-0 bottom-0 w-full px-2 md:px-6 pb-4 bg-black/70 overflow-x-auto hide-scrollbar flex justify-center"
-          ref={thumbnailsRef}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {photos.map((photo, index) => (
-            <Thumbnail
-              key={photo.id}
-              photo={photo}
-              index={index}
-              isActive={index === currentImageIndex}
-              onClick={setCurrentImageIndex}
-              refCallback={(el) => (thumbRefs.current[index] = el)}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Hide scrollbar */}
-      <style>{`
-        .hide-scrollbar {
-          scrollbar-width: none;
-          -ms-overflow-style: none;
-        }
-        .hide-scrollbar::-webkit-scrollbar {
-          display: none;
-        }
-      `}</style>
-    </div>
+      <div ref={strip} data-lenis-prevent className="no-scrollbar flex gap-2 overflow-x-auto p-4 sm:p-6">
+        {photos.map((p, i) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => setView([i, i > index ? 1 : -1])}
+            aria-label={`Photograph ${i + 1}`}
+            aria-current={i === index}
+            className={`h-14 shrink-0 overflow-hidden transition-[width,opacity] duration-300 ${i === index ? "w-24 opacity-100" : "w-10 opacity-50 hover:opacity-100"}`}
+          >
+            <img src={p.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+          </button>
+        ))}
+      </div>
+    </motion.div>,
+    document.body
   );
-};
-
-export default ImageModal;
+}

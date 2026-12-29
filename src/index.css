@@ -1,50 +1,44 @@
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-@layer utilities {
-  .animate-fade-in-up {
-    animation: fadeInUp 0.8s ease-out forwards;
-    opacity: 0;
-    transform: translateY(30px);
+@layer base {
+  html { background: theme('colors.red'); }
+  body { @apply font-sans text-ink antialiased; }
+  ::selection { background: theme('colors.red'); color: theme('colors.paper'); }
+  :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+}
+
+@layer components {
+  .display {
+    font-stretch: 75%;
+    font-weight: 700;
+    line-height: 0.92;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
   }
-  
-  .animation-delay-300 {
-    animation-delay: 0.3s;
+  .gutter { @apply px-5 sm:px-8 lg:px-12; }
+  .btn {
+    @apply inline-flex items-center justify-center rounded-full px-7 py-4 text-base font-semibold;
+    transition: font-stretch 0.35s, background-color 0.25s, color 0.25s;
   }
-  
-  .animation-delay-600 {
-    animation-delay: 0.6s;
-  }
+  .btn:hover { font-stretch: 115%; }
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
-@keyframes fadeInUp {
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* Each page opens like an aperture. --iris-delay leaves time for the signature on first load. */
+.iris-in { animation: iris-in 1s cubic-bezier(0.7, 0, 0.2, 1) var(--iris-delay, 0s) backwards; }
+@keyframes iris-in {
+  from { clip-path: circle(0 at 50% 50vh); }
+  to { clip-path: circle(120vmax at 50% 50vh); }
 }
 
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 8px;
-}
+/* Lenis */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-stopped { overflow: clip; }
 
-::-webkit-scrollbar-track {
-  background: #f1f5f9;
-}
-
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
-}
-
-/* Smooth scrolling */
-html {
-  scroll-behavior: smooth;
+@media (prefers-reduced-motion: reduce) {
+  .iris-in { animation: none; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; }
 }

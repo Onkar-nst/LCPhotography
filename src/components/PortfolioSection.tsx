@@ -1,317 +1,152 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { createClient } from "@supabase/supabase-js";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useSpring, useTransform, useVelocity, type MotionValue } from "motion/react";
 import ImageModal from "./ImageModal";
-// import { Image } from "../types";
-import Loader from './Loader'
+import { ALL, useCategories, usePhotos, usingSamples, type Photo } from "../lib/photos";
 
-type ImageItem = {
-  id: number;
-  title?: string;
-  url: string;
-  category?: string;
-  // optional thumbnail field if you add it later to DB
-  thumbnail?: string;
-};
+/** How far each column swings with scroll speed, in px. */
+const SWING = [70, -45, 95, -60];
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
-const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
-const PAGE_SIZE = 16;
-
-const Portfolio: React.FC = () => {
-  const [activeFilter, setActiveFilter] = useState<string>("All");
-  const [modalOpen, setModalOpen] = useState<boolean>(false);
-  const [currentImageIndex, setCurrentImageIndex] = useState<number>(0);
-  const [images, setImages] = useState<ImageItem[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [page, setPage] = useState<number>(1);
-  const [hasMore, setHasMore] = useState<boolean>(true);
-  const [isFetchingMore, setIsFetchingMore] = useState<boolean>(false);
-
-  const observer = useRef<IntersectionObserver | null>(null);
-
-  // Cache: Map<filter, Map<pageNumber, ImageItem[]>>
-  const cacheRef = useRef<Map<string, Map<number, ImageItem[]>>>(new Map());
-  // In-flight tracker: Map<filter, Set<pageNumber>>
-  const inflightRef = useRef<Map<string, Set<number>>>(new Map());
-
-  /** Fetch images from Supabase (uses cache + inflight tracking) */
-  const fetchImages = useCallback(
-    async ({
-      reset = false,
-      filter = activeFilter,
-      pageNum = 1,
-    }: {
-      reset?: boolean;
-      filter?: string;
-      pageNum?: number;
-    }) => {
-      // If requesting a page that's already in cache, use it and avoid network call
-      const filterCache = cacheRef.current.get(filter);
-      if (filterCache && filterCache.has(pageNum)) {
-        // assemble pages 1..pageNum for display when reset or append single page when not reset
-        if (reset) {
-          const pages = Array.from(filterCache.keys())
-            .sort((a, b) => a - b)
-            .filter((p) => p <= pageNum)
-            .map((p) => filterCache.get(p) || [])
-            .flat();
-          setImages(pages);
-        } else {
-          setImages((prev) => [...prev, ...(filterCache.get(pageNum) || [])]);
-        }
-        // determine hasMore from cached page size
-        setHasMore((filterCache.get(pageNum) || []).length === PAGE_SIZE);
-        setLoading(false);
-        setIsFetchingMore(false);
-        return;
-      }
-
-      // Prevent duplicate requests for same filter+page
-      const inflightForFilter = inflightRef.current.get(filter) || new Set<number>();
-      if (inflightForFilter.has(pageNum)) {
-        return;
-      }
-      inflightForFilter.add(pageNum);
-      inflightRef.current.set(filter, inflightForFilter);
-
-      if (reset) {
-        setLoading(true);
-      } else {
-        setIsFetchingMore(true);
-      }
-
-      try {
-        let query = supabase
-          .from("images")
-          .select("id, title, url, category")
-          .order("id", { ascending: false })
-          .range((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE - 1);
-
-        if (filter !== "All") {
-          query = query.eq("category", filter);
-        }
-
-        const { data, error } = await query;
-
-        if (error) {
-          console.error("Error fetching images:", error);
-          return;
-        }
-
-        const fetched = (data || []) as ImageItem[];
-
-        // store in cache
-        const mapForFilter = cacheRef.current.get(filter) || new Map<number, ImageItem[]>();
-        mapForFilter.set(pageNum, fetched);
-        cacheRef.current.set(filter, mapForFilter);
-
-        if (reset) {
-          // assemble pages 1..pageNum from cache (in case pages already exist)
-          const pages = Array.from(mapForFilter.keys())
-            .sort((a, b) => a - b)
-            .filter((p) => p <= pageNum)
-            .map((p) => mapForFilter.get(p) || [])
-            .flat();
-          setImages(pages);
-        } else {
-          setImages((prev) => [...prev, ...fetched]);
-        }
-
-        setHasMore(fetched.length === PAGE_SIZE);
-      } finally {
-        // clear inflight flag and state flags
-        const s = inflightRef.current.get(filter);
-        s?.delete(pageNum);
-        if (s && s.size === 0) inflightRef.current.delete(filter);
-
-        if (reset) setLoading(false);
-        else setIsFetchingMore(false);
-      }
-    },
-    [activeFilter]
-  );
-
-  /** Initial fetch & on filter change */
+function useColumnCount() {
+  const read = () => (innerWidth >= 1280 ? 4 : innerWidth >= 768 ? 3 : 2);
+  const [count, setCount] = useState(read);
   useEffect(() => {
-    setPage(1);
+    const update = () => setCount(read());
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
+  return count;
+}
 
-    // if we have cached page 1 for this filter, use it synchronously
-    const filterCache = cacheRef.current.get(activeFilter);
-    if (filterCache && filterCache.has(1)) {
-      const pages = Array.from(filterCache.keys())
-        .sort((a, b) => a - b)
-        .map((p) => filterCache.get(p) || [])
-        .flat();
-      setImages(pages);
-      setLoading(false);
-      setHasMore((filterCache.get(1) || []).length === PAGE_SIZE);
-      return;
-    }
+export const altFor = (photo: Photo) =>
+  `${photo.category ? `${photo.category} photograph` : "Photograph"} by Lucia Calderini`;
 
-    setImages([]);
-    fetchImages({ reset: true, filter: activeFilter, pageNum: 1 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeFilter]);
-
-  /** Fetch more on page change */
-  useEffect(() => {
-    if (page > 1) {
-      fetchImages({ reset: false, filter: activeFilter, pageNum: page });
-    }
-  }, [page, activeFilter, fetchImages]);
-
-  /** Infinite scroll observer */
-  const lastImageRef = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (loading || isFetchingMore || !hasMore) return;
-      if (observer.current) observer.current.disconnect();
-
-      observer.current = new IntersectionObserver((entries) => {
-        if (entries[0].isIntersecting) {
-          // avoid queuing multiple page increments while a page fetch is inflight
-          const inflightForFilter = inflightRef.current.get(activeFilter) || new Set<number>();
-          if (!inflightForFilter.has(page + 1)) {
-            setPage((prev) => prev + 1);
-          }
-        }
-      }, { rootMargin: "300px" }); // prefetch earlier
-
-      if (node) observer.current.observe(node);
-    },
-    [loading, isFetchingMore, hasMore, activeFilter, page]
-  );
-
-  /** Open modal */
-  const handleImageClick = (index: number) => {
-    setCurrentImageIndex(index);
-    setModalOpen(true);
-  };
-
-  const closeModal = () => setModalOpen(false);
-
-  const filterButtons: string[] = ["All", "Portrait", "Street", "Animal"];
-  const filteredImages = useMemo(() => images, [images]);
+function Tile({ photo, onOpen }: { photo: Photo; onOpen: (e: React.MouseEvent) => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const near = useInView(ref, { once: true, margin: "0px 0px -8% 0px" });
+  // Native loading="lazy" never fires here: the closed iris clips the image, so Chrome
+  // treats it as off screen. Watch the unclipped frame instead.
+  const fetchNow = useInView(ref, { once: true, margin: "800px 0px 800px 0px" });
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
 
   return (
-    <div className="w-full min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 md:mt-[-100px]" id='portfolio'>
-      {/* Header */}
-      <div className="text-center py-16 px-4">
-        <h1 className="text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-semibold text-gray-900 mb-6 leading-tight">Through My Lens</h1>
-      </div>
-
-      {/* Filter Buttons */}
-      
-      <div className="flex justify-center mb-12 px-4 sm:px-6">
-  <nav 
-    role="tablist" 
-    aria-label="Portfolio filter options"
-    className="inline-flex flex-wrap justify-center items-center gap-0.5 sm:gap-1 lg:gap-2 bg-gradient-to-r from-gray-100/90 via-gray-50/80 to-gray-100/90 backdrop-blur-md rounded-2xl p-1 lg:p-1.5 border border-gray-300/40 shadow-sm will-change-transform  max-w-sm sm:max-w-md lg:max-w-4xl"
-  >
-    {filterButtons.map((filter) => {
-      const isActive = activeFilter === filter;
-      return (
-        <button
-          key={filter}
-          type="button"
-          role="tab"
-          aria-selected={isActive}
-          aria-controls="portfolio-content"
-          onClick={() => {
-            if (!isActive) {
-              setActiveFilter(filter);
-            }
-          }}
-          className={`
-            relative px-3 sm:px-5 lg:px-7 py-2 sm:py-2.5 lg:py-3 rounded-xl text-sm sm:text-base lg:text-base font-medium
-            transition-[transform,background-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.4,0,0.2,1)]
-            focus:outline-none           focus-visible:ring-2 focus-visible:ring-gray-400/50 focus-visible:ring-offset-1
-            active:scale-95 active:duration-75
-            will-change-transform whitespace-nowrap select-none
-            ${
-              isActive
-                ? "bg-white text-gray-900 shadow-lg shadow-gray-200/60 border border-gray-300/60 z-10"
-                : "text-gray-600 hover:text-gray-900 hover:bg-white/70 hover:scale-[1.01] hover:shadow-md hover:shadow-gray-200/40"
-            }
-          `}
-        >
-          <span className="block font-medium tracking-wide">{filter}</span>
-          {isActive && (
-            <div 
-              className="absolute inset-0 rounded-xl bg-gradient-to-r from-gray-50/70 via-white to-gray-50/70 opacity-50 pointer-events-none"
-              aria-hidden="true"
-            />
-          )}
-        </button>
-      );
-    })}
-  </nav>
-</div>
-
-      {/* Masonry Grid */}
-      <div className="max-w-7xl mx-auto px-4 pb-16">
-        {loading && images.length === 0 ? (
-         <Loader/>
-        ) : (
-          <div className="columns-1 md:columns-2 lg:columns-3 xl:columns-4 gap-6 space-y-6">
-            {filteredImages.map((image, index) => {
-              const isLast = index === filteredImages.length - 1;
-              return (
-                <div
-                  key={image.id}
-                  ref={isLast ? lastImageRef : null}
-                  className="break-inside-avoid mb-6 group cursor-pointer"
-                  onClick={() => handleImageClick(index)}
-                >
-                  <div className="relative overflow-hidden rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 transform hover:scale-[1.02] bg-gray-100">
-                    {/* Use thumbnail when available; fall back to original url.
-                        Keep lazy, low fetchPriority, and dimensions to reduce layout shift */}
-                    <img
-                      src={image.thumbnail ?? image.url}
-                      alt={image.title ?? "Portfolio image"}
-                      className="w-full h-auto object-cover transition-transform duration-700 group-hover:scale-110"
-                      loading="lazy"
-                      decoding="async"
-                      fetchPriority="low"
-                      // if you know common width/height you can add width/height attributes here
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Spinner when fetching more */}
-        {isFetchingMore && (
-          <div className="py-8">
-            <Loader/>
-          </div>
-        )}
-
-        {/* No results */}
-        {!loading && filteredImages.length === 0 && (
-          <div className="text-center py-16">
-            <p className="text-xl text-gray-500">
-              No images found in this category
-            </p>
-          </div>
-          
-        )}
-      </div>
-
-      {/* Modal */}
-      {modalOpen && (
-        <ImageModal
-          photos={filteredImages}
-          currentIndex={currentImageIndex}
-          onClose={closeModal}
+    <button
+      ref={ref}
+      type="button"
+      onClick={onOpen}
+      aria-label={`Open ${altFor(photo)}`}
+      className="group relative block w-full overflow-hidden bg-sky/50"
+      style={{ aspectRatio: photo.crop?.aspect ?? (loaded ? undefined : "4/5") }}
+    >
+      <motion.span
+        className="block h-full w-full"
+        initial={{ clipPath: "circle(0% at 50% 50%)" }}
+        animate={near && loaded ? { clipPath: "circle(75% at 50% 50%)" } : undefined}
+        transition={{ duration: 1.1, ease: [0.7, 0, 0.2, 1] }}
+      >
+        <img
+          src={fetchNow ? photo.url : undefined}
+          alt=""
+          decoding="async"
+          onLoad={() => setLoaded(true)}
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-110"
+          style={{ objectPosition: photo.crop?.position }}
         />
+      </motion.span>
+      {photo.category && (
+        <span className="absolute bottom-0 left-0 translate-y-full bg-red px-3 py-1.5 text-sm font-semibold text-paper transition-transform duration-300 group-hover:translate-y-0 group-focus-visible:translate-y-0">
+          {photo.category}
+        </span>
       )}
-    </div>
+    </button>
   );
-};
+}
 
-export default Portfolio;
+function Column({ speed, swing, children }: { speed: MotionValue<number>; swing: number; children: React.ReactNode }) {
+  const y = useTransform(speed, [-3500, 3500], [-swing, swing]);
+  return <motion.div style={{ y }} className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-5">{children}</motion.div>;
+}
+
+export default function Portfolio() {
+  const [category, setCategory] = useState(ALL);
+  const [open, setOpen] = useState<{ index: number; x: number; y: number } | null>(null);
+  const counts = useCategories();
+  const { photos, done, status, loadMore } = usePhotos(category);
+  const columns = useColumnCount();
+  const still = useReducedMotion();
+
+  const { scrollY } = useScroll();
+  const speed = useSpring(useVelocity(scrollY), { stiffness: 140, damping: 28 });
+
+  const categories = [ALL, ...Object.keys(counts).filter((c) => c !== ALL).sort()];
+
+  return (
+    <section id="portfolio" className="overflow-hidden bg-paper pb-28 pt-24 sm:pt-32">
+      <div className="gutter">
+        <h2 className="display text-[15vw] sm:text-[11vw]">Through My Lens</h2>
+
+        <div role="group" aria-label="Filter photographs" className="mb-10 mt-10 flex flex-wrap gap-x-7 gap-y-2 sm:mb-14">
+          {categories.map((name) => {
+            const active = name === category;
+            return (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setCategory(name)}
+                className={`relative py-2 text-xl transition-[font-stretch,color] duration-300 sm:text-2xl ${active ? "font-bold text-red" : "font-medium text-ink hover:text-red"}`}
+                style={{ fontStretch: active ? "115%" : "85%" }}
+              >
+                {name}
+                {counts[name] !== undefined && <span className="ml-1.5 text-sm font-medium tabular-nums">{counts[name]}</span>}
+                {active && <motion.span layoutId="filter" className="absolute inset-x-0 bottom-0 h-[3px] bg-red" />}
+              </button>
+            );
+          })}
+        </div>
+
+        {usingSamples && (
+          <p className="mb-8 max-w-prose bg-sky px-4 py-3 text-sm">
+            Stand-in frames, shown only on your computer. Add your Supabase key to .env to load the real photographs.
+          </p>
+        )}
+
+        <div key={`${category}-${columns}`} className="flex items-start gap-3 sm:gap-5">
+          {Array.from({ length: columns }, (_, c) => (
+            <Column key={c} speed={speed} swing={still ? 0 : SWING[c]}>
+              {photos.map((photo, i) =>
+                i % columns === c ? (
+                  <Tile key={photo.id} photo={photo} onOpen={(e) => {
+                    // Keyboard activation reports 0,0; open from the tile's centre instead.
+                    const box = e.currentTarget.getBoundingClientRect();
+                    setOpen({ index: i, x: e.clientX || box.left + box.width / 2, y: e.clientY || box.top + box.height / 2 });
+                  }} />
+                ) : null
+              )}
+              {status === "loading" && <div className="aspect-[4/5] animate-pulse bg-sky/60" />}
+            </Column>
+          ))}
+        </div>
+
+        <div className="mt-14 text-center" aria-live="polite">
+          {status === "error" && (
+            <>
+              <p className="mb-5 text-lg">The photographs couldn’t be loaded. Check your connection and try again.</p>
+              <button type="button" onClick={loadMore} className="btn bg-ink text-paper hover:bg-red">Try again</button>
+            </>
+          )}
+          {status === "ready" && photos.length === 0 && <p className="text-lg">No photographs here yet.</p>}
+          {status === "ready" && !done && (
+            <button type="button" onClick={loadMore} className="btn bg-ink text-paper hover:bg-red">Show more photographs</button>
+          )}
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {open && <ImageModal photos={photos} start={open.index} origin={open} onClose={() => setOpen(null)} />}
+      </AnimatePresence>
+    </section>
+  );
+}

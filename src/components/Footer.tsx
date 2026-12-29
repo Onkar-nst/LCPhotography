@@ -1,71 +1,46 @@
-import React from "react";
-import Logo from "../assets/image.png";
-import { Facebook, Instagram, Twitter } from "lucide-react";
+import { useRef } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { motion, useScroll, useTransform } from "motion/react";
+import Signature from "./Signature";
 
-const Footer: React.FC = () => {
+// TODO: replace "#" with the real profile addresses.
+const socials = [
+  { name: "Instagram", href: "#" },
+  { name: "Facebook", href: "#" },
+  { name: "Twitter", href: "#" },
+];
+
+export default function Footer() {
+  const ref = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end end"] });
+  const fontStretch = useTransform(scrollYProgress, [0.2, 1], ["75%", "112%"]);
+
   return (
-    <footer className="bg-black text-white font-montserrat pt-16 pb-8">
-      <div className="max-w-3xl mx-auto px-4 flex flex-col items-center">
-        {/* Logo & Brand */}
-        <div className="flex flex-col items-center gap-4">
-          <div className="flex items-center gap-4">
-            <div className="relative overflow-hidden rounded-full ring-2 ring-white/30">
-              <img
-                src={Logo}
-                alt="Lucia Calderini Photography"
-                className="w-16 h-16 object-cover"
-                loading="lazy"
-                decoding="async"
-                width={64}
-                height={64}
-              />
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold text-white tracking-tight">
-                Lucia Calderini
-              </h2>
-              <p className="text-xs font-light text-white/60 tracking-widest uppercase">
-                Photography
-              </p>
-            </div>
-          </div>
-          <p className="text-gray-400 text-base mt-2 max-w-md text-center">
+    <footer ref={ref} className="gutter relative z-10 overflow-hidden bg-red pb-8 pt-20 text-paper sm:pt-28">
+      {pathname !== "/contact" && (
+        <div className="mb-24 sm:mb-36">
+          <motion.p style={{ fontStretch }} className="display whitespace-nowrap text-[6.9vw]">Ready to work together?</motion.p>
+          <Link to="/contact" className="btn mt-10 bg-paper text-ink hover:bg-ink hover:text-paper">Get in Touch</Link>
+        </div>
+      )}
+
+      <div className="flex flex-col justify-between gap-12 sm:flex-row sm:items-end">
+        <div>
+          <Signature className="mb-6 h-24" />
+          <p className="max-w-[36ch] text-lg leading-snug">
             Capturing moments, creating memories. Let’s make your story timeless.
           </p>
-          <div className="flex space-x-3 mt-4">
-            <a
-              href="#"
-              className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-blue-600 transition-colors"
-              aria-label="Facebook"
-            >
-              <Facebook size={20} className="text-gray-300" />
-            </a>
-            <a
-              href="#"
-              className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-pink-500 transition-colors"
-              aria-label="Instagram"
-            >
-              <Instagram size={20} className="text-gray-300" />
-            </a>
-            <a
-              href="#"
-              className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-blue-400 transition-colors"
-              aria-label="Twitter"
-            >
-              <Twitter size={20} className="text-gray-300" />
-            </a>
-          </div>
         </div>
-
-        {/* Copyright */}
-        <div className="w-full mt-10 border-t border-gray-800 pt-6 flex flex-col items-center">
-          <p className="text-gray-500 text-sm text-center">
-            &copy; 2025 Lucia Calderini Photography. All rights reserved.
-          </p>
-        </div>
+        <ul className="flex flex-wrap gap-x-7 gap-y-2 text-lg font-semibold">
+          {socials.map(({ name, href }) => (
+            <li key={name}>
+              <a href={href} className="underline decoration-2 underline-offset-8 transition-colors hover:text-sky">{name}</a>
+            </li>
+          ))}
+        </ul>
       </div>
+      <p className="mt-14 text-sm">&copy; {new Date().getFullYear()} Lucia Calderini Photography. All rights reserved.</p>
     </footer>
   );
-};
-
-export default Footer;
+}
