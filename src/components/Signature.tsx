@@ -1,4 +1,5 @@
 import { motion } from "motion/react";
+import { hue } from "../lib/colors";
 
 const strokes = [
   "M328 66 L305 108 C240 215 165 330 92 432 C150 395 262 374 297 398",
@@ -13,6 +14,7 @@ export default function Signature({ className, draw = false }: { className?: str
         <motion.path
           key={d}
           d={d}
+          stroke={draw ? [hue.red, hue.gold][i] : undefined}
           strokeWidth={draw ? 7 : 18}
           initial={draw ? { pathLength: 0, opacity: 0 } : false}
           animate={{ pathLength: 1, opacity: 1 }}

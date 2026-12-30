@@ -43,20 +43,20 @@ export default function Navbar() {
         transition={{ duration: 0.4, ease: [0.7, 0, 0.2, 1] }}
         onFocusCapture={() => setHidden(false)}
       >
-        <Link to="/" onClick={() => setMenu(false)} aria-label="Lucia Calderini Photography, home" className="grid h-14 w-14 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-red">
+        <Link to="/" onClick={() => setMenu(false)} aria-label="Lucia Calderini Photography, home" className="grid h-14 w-14 place-items-center rounded-full bg-paper text-ink transition-colors hover:bg-gold">
           <Signature className="h-8" />
         </Link>
 
-        <nav aria-label="Main" className="flex rounded-full bg-ink p-1.5 text-paper max-md:hidden">
+        <nav aria-label="Main" className="flex rounded-full bg-paper p-1.5 text-ink max-md:hidden">
           {links.map(({ name, to }) => (
             <Link key={name} to={to} aria-current={isActive(to) ? "page" : undefined} className="relative rounded-full px-5 py-2.5 text-base font-medium">
-              {isActive(to) && <motion.span layoutId="nav" className="absolute inset-0 rounded-full bg-red" />}
+              {isActive(to) && <motion.span layoutId="nav" className="absolute inset-0 rounded-full bg-gold" />}
               <span className="relative">{name}</span>
             </Link>
           ))}
         </nav>
 
-        <button type="button" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-controls="menu" className="h-14 rounded-full bg-ink px-6 text-base font-semibold text-paper md:hidden">
+        <button type="button" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-controls="menu" className="h-14 rounded-full bg-paper px-6 text-base font-semibold text-ink md:hidden">
           {menu ? "Close" : "Menu"}
         </button>
       </motion.div>
@@ -66,7 +66,7 @@ export default function Navbar() {
           <motion.nav
             id="menu"
             aria-label="Main"
-            className="gutter fixed inset-0 z-40 flex flex-col justify-end bg-red pb-12 text-paper md:hidden"
+            className="gutter fixed inset-0 z-40 flex flex-col justify-end bg-gold pb-12 text-ink md:hidden"
             initial={{ clipPath: "circle(0vmax at 85% 44px)" }}
             animate={{ clipPath: "circle(130vmax at 85% 44px)" }}
             exit={{ clipPath: "circle(0vmax at 85% 44px)" }}

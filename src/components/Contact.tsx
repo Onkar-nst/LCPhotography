@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { motion } from "motion/react";
+import { hue, type Hue } from "../lib/colors";
 
 const empty = { name: "", email: "", subject: "", message: "" };
 type Field = keyof typeof empty;
 type Errors = Partial<Record<Field | "submit", string>>;
 
-const fields: { name: Field; label: string; placeholder: string; type?: string; autoComplete?: string }[] = [
-  { name: "name", label: "Full Name", placeholder: "Enter your full name", autoComplete: "name" },
-  { name: "email", label: "Email Address", placeholder: "your.email@example.com", type: "email", autoComplete: "email" },
-  { name: "subject", label: "Subject", placeholder: "What's this about?" },
-  { name: "message", label: "Message", placeholder: "Tell me about your project, timeline, and any specific requirements..." },
+const fields: { name: Field; label: string; colour: Hue; placeholder: string; type?: string; autoComplete?: string }[] = [
+  { name: "name", label: "Full Name", colour: "gold", placeholder: "Enter your full name", autoComplete: "name" },
+  { name: "email", label: "Email Address", colour: "teal", placeholder: "your.email@example.com", type: "email", autoComplete: "email" },
+  { name: "subject", label: "Subject", colour: "pink", placeholder: "What's this about?" },
+  { name: "message", label: "Message", colour: "leaf", placeholder: "Tell me about your project, timeline, and any specific requirements..." },
 ];
 
 const rules: Record<Field, (v: string) => string> = {
@@ -64,7 +65,7 @@ export default function Contact() {
   };
 
   return (
-    <section id="contact" className="gutter min-h-screen bg-paper pb-28 pt-36 sm:pt-44">
+    <section id="contact" className="gutter min-h-screen bg-ink text-paper pb-28 pt-36 sm:pt-44">
       <motion.h1
         className="display text-[19vw] sm:text-[15vw]"
         initial={{ fontStretch: "125%", opacity: 0 }}
@@ -80,7 +81,7 @@ export default function Contact() {
         </p>
 
         <form onSubmit={onSubmit} noValidate className="space-y-9">
-          {fields.map(({ name, label, ...rest }) => {
+          {fields.map(({ name, label, colour, ...rest }) => {
             const error = errors[name];
             const shared = {
               ...rest,
@@ -91,21 +92,21 @@ export default function Contact() {
               required: true,
               "aria-invalid": Boolean(error),
               "aria-describedby": error ? `${name}-error` : undefined,
-              className: "peer block w-full resize-none bg-transparent py-3 text-xl outline-none placeholder:text-ink/60 sm:text-2xl",
+              className: "peer block w-full resize-none bg-transparent py-3 text-xl outline-none placeholder:text-paper/60 sm:text-2xl",
             };
             return (
               <div key={name}>
-                <label htmlFor={name} className="text-base font-semibold">{label}</label>
-                <div className="relative border-b-2 border-ink/30">
+                <label htmlFor={name} className="text-base font-semibold" style={{ color: hue[colour] }}>{label}</label>
+                <div className="relative border-b-2 border-paper/30">
                   {name === "message" ? <textarea rows={4} {...shared} /> : <input {...shared} />}
-                  <span className="absolute inset-x-0 -bottom-0.5 h-0.5 origin-left scale-x-0 bg-red transition-transform duration-500 peer-focus:scale-x-100" />
+                  <span className="absolute inset-x-0 -bottom-0.5 h-0.5 origin-left scale-x-0 transition-transform duration-500 peer-focus:scale-x-100" style={{ background: hue[colour] }} />
                 </div>
                 {error && <p id={`${name}-error`} role="alert" className="mt-2 font-medium text-red">{error}</p>}
               </div>
             );
           })}
 
-          <button type="submit" disabled={state === "sending"} className="btn bg-red text-paper hover:bg-ink disabled:opacity-60">
+          <button type="submit" disabled={state === "sending"} className="btn bg-gold text-ink hover:bg-paper disabled:opacity-60">
             {state === "sending" ? "Sending..." : "Send Message"}
           </button>
           <div aria-live="polite">

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useSpring, useTransform, useVelocity, type MotionValue } from "motion/react";
+import { hue, hueFor } from "../lib/colors";
 import ImageModal from "./ImageModal";
 import { ALL, useCategories, usePhotos, usingSamples, type Photo } from "../lib/photos";
 
@@ -7,7 +8,7 @@ import { ALL, useCategories, usePhotos, usingSamples, type Photo } from "../lib/
 const SWING = [70, -45, 95, -60];
 
 function useColumnCount() {
-  const read = () => (innerWidth >= 1280 ? 4 : innerWidth >= 768 ? 3 : 2);
+  const read = () => (innerWidth >= 900 ? 3 : 2);
   const [count, setCount] = useState(read);
   useEffect(() => {
     const update = () => setCount(read());
@@ -36,7 +37,7 @@ function Tile({ photo, onOpen }: { photo: Photo; onOpen: (e: React.MouseEvent) =
       type="button"
       onClick={onOpen}
       aria-label={`Open ${altFor(photo)}`}
-      className="group relative block w-full overflow-hidden bg-sky/50"
+      className="group relative block w-full overflow-hidden bg-paper/10"
       style={{ aspectRatio: photo.crop?.aspect ?? (loaded ? undefined : "4/5") }}
     >
       <motion.span
@@ -56,7 +57,7 @@ function Tile({ photo, onOpen }: { photo: Photo; onOpen: (e: React.MouseEvent) =
         />
       </motion.span>
       {photo.category && (
-        <span className="absolute bottom-0 left-0 translate-y-full bg-red px-3 py-1.5 text-sm font-semibold text-paper transition-transform duration-300 group-hover:translate-y-0 group-focus-visible:translate-y-0">
+        <span className="absolute bottom-0 left-0 translate-y-full px-3 py-1.5 text-sm font-semibold text-ink transition-transform duration-300 group-hover:translate-y-0 group-focus-visible:translate-y-0" style={{ background: hue[hueFor(photo.category)] }}>
           {photo.category}
         </span>
       )}
@@ -77,15 +78,19 @@ export default function Portfolio() {
   const columns = useColumnCount();
   const still = useReducedMotion();
 
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { scrollYProgress } = useScroll({ target: heading, offset: ["start end", "start 0.15"] });
+  const stretch = useTransform(scrollYProgress, [0.1, 1], ["118%", "75%"]);
+
   const { scrollY } = useScroll();
   const speed = useSpring(useVelocity(scrollY), { stiffness: 140, damping: 28 });
 
   const categories = [ALL, ...Object.keys(counts).filter((c) => c !== ALL).sort()];
 
   return (
-    <section id="portfolio" className="overflow-hidden bg-paper pb-28 pt-24 sm:pt-32">
+    <section id="portfolio" className="overflow-hidden bg-ink pb-28 text-paper pt-24 sm:pt-32">
       <div className="gutter">
-        <h2 className="display text-[15vw] sm:text-[11vw]">Through My Lens</h2>
+        <motion.h2 ref={heading} style={{ fontStretch: stretch }} className="display text-[13vw] sm:whitespace-nowrap sm:text-[11vw]">Through My Lens</motion.h2>
 
         <div role="group" aria-label="Filter photographs" className="mb-10 mt-10 flex flex-wrap gap-x-7 gap-y-2 sm:mb-14">
           {categories.map((name) => {
@@ -96,24 +101,24 @@ export default function Portfolio() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setCategory(name)}
-                className={`relative py-2 text-xl transition-[font-stretch,color] duration-300 sm:text-2xl ${active ? "font-bold text-red" : "font-medium text-ink hover:text-red"}`}
-                style={{ fontStretch: active ? "115%" : "85%" }}
+                className={`relative py-2 text-xl transition-[font-stretch,color] duration-300 sm:text-2xl ${active ? "font-bold" : "font-medium"}`}
+                style={{ fontStretch: active ? "115%" : "85%", color: name !== ALL ? hue[hueFor(name)] : undefined }}
               >
                 {name}
                 {counts[name] !== undefined && <span className="ml-1.5 text-sm font-medium tabular-nums">{counts[name]}</span>}
-                {active && <motion.span layoutId="filter" className="absolute inset-x-0 bottom-0 h-[3px] bg-red" />}
+                {active && <motion.span layoutId="filter" className="absolute inset-x-0 bottom-0 h-[3px] bg-current" />}
               </button>
             );
           })}
         </div>
 
         {usingSamples && (
-          <p className="mb-8 max-w-prose bg-sky px-4 py-3 text-sm">
+          <p className="mb-8 max-w-prose bg-gold px-4 text-ink py-3 text-sm">
             Stand-in frames, shown only on your computer. Add your Supabase key to .env to load the real photographs.
           </p>
         )}
 
-        <div key={`${category}-${columns}`} className="flex items-start gap-3 sm:gap-5">
+        <div key={`${category}-${columns}`} className="focus-grid flex items-start gap-3 sm:gap-5">
           {Array.from({ length: columns }, (_, c) => (
             <Column key={c} speed={speed} swing={still ? 0 : SWING[c]}>
               {photos.map((photo, i) =>
@@ -125,7 +130,7 @@ export default function Portfolio() {
                   }} />
                 ) : null
               )}
-              {status === "loading" && <div className="aspect-[4/5] animate-pulse bg-sky/60" />}
+              {status === "loading" && <div className="aspect-[4/5] animate-pulse bg-paper/15" />}
             </Column>
           ))}
         </div>
@@ -134,12 +139,12 @@ export default function Portfolio() {
           {status === "error" && (
             <>
               <p className="mb-5 text-lg">The photographs couldn’t be loaded. Check your connection and try again.</p>
-              <button type="button" onClick={loadMore} className="btn bg-ink text-paper hover:bg-red">Try again</button>
+              <button type="button" onClick={loadMore} className="btn bg-paper text-ink hover:bg-gold">Try again</button>
             </>
           )}
           {status === "ready" && photos.length === 0 && <p className="text-lg">No photographs here yet.</p>}
           {status === "ready" && !done && (
-            <button type="button" onClick={loadMore} className="btn bg-ink text-paper hover:bg-red">Show more photographs</button>
+            <button type="button" onClick={loadMore} className="btn bg-paper text-ink hover:bg-gold">Show more photographs</button>
           )}
         </div>
       </div>

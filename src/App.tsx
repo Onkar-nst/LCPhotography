@@ -22,9 +22,9 @@ function Shell() {
   return (
     <>
       <ScrollManager />
-      {/* The signature is written on red, then the page opens over it. */}
+      {/* The signature is written on the dark, then the page opens over it. */}
       {intro && (
-        <div className="fixed inset-0 grid place-items-center bg-red text-paper motion-reduce:hidden">
+        <div className="fixed inset-0 grid place-items-center bg-ink text-paper motion-reduce:hidden">
           <Signature draw className="h-[42vh]" />
         </div>
       )}

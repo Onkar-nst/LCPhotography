@@ -17,11 +17,11 @@ export default function Footer() {
   const fontStretch = useTransform(scrollYProgress, [0.2, 1], ["75%", "112%"]);
 
   return (
-    <footer ref={ref} className="gutter relative z-10 overflow-hidden bg-red pb-8 pt-20 text-paper sm:pt-28">
+    <footer ref={ref} className="gutter relative z-10 overflow-hidden bg-gold pb-8 pt-20 text-ink sm:pt-28">
       {pathname !== "/contact" && (
         <div className="mb-24 sm:mb-36">
           <motion.p style={{ fontStretch }} className="display whitespace-nowrap text-[6.9vw]">Ready to work together?</motion.p>
-          <Link to="/contact" className="btn mt-10 bg-paper text-ink hover:bg-ink hover:text-paper">Get in Touch</Link>
+          <Link to="/contact" className="btn mt-10 bg-ink text-paper hover:bg-paper hover:text-ink">Get in Touch</Link>
         </div>
       )}
 
@@ -35,7 +35,7 @@ export default function Footer() {
         <ul className="flex flex-wrap gap-x-7 gap-y-2 text-lg font-semibold">
           {socials.map(({ name, href }) => (
             <li key={name}>
-              <a href={href} className="underline decoration-2 underline-offset-8 transition-colors hover:text-sky">{name}</a>
+              <a href={href} className="underline decoration-2 underline-offset-8 transition-all hover:decoration-[6px]">{name}</a>
             </li>
           ))}
         </ul>

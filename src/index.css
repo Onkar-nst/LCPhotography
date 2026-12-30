@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 @layer base {
-  html { background: theme('colors.red'); }
-  body { @apply font-sans text-ink antialiased; }
-  ::selection { background: theme('colors.red'); color: theme('colors.paper'); }
+  html { background: theme('colors.ink'); color-scheme: dark; }
+  body { @apply bg-ink font-sans text-paper antialiased; }
+  ::selection { background: theme('colors.gold'); color: theme('colors.ink'); }
   :focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
 }
 
@@ -27,6 +27,12 @@
   .no-scrollbar::-webkit-scrollbar { display: none; }
 }
 
+/* Pointing at one photo throws the others out of focus. */
+.focus-grid button { transition: filter 0.45s ease; }
+@media (hover: hover) {
+  .focus-grid:has(button:hover) button:not(:hover) { filter: blur(7px) brightness(0.45); }
+}
+
 /* Each page opens like an aperture. --iris-delay leaves time for the signature on first load. */
 .iris-in { animation: iris-in 1s cubic-bezier(0.7, 0, 0.2, 1) var(--iris-delay, 0s) backwards; }
 @keyframes iris-in {
@@ -34,11 +40,15 @@
   to { clip-path: circle(120vmax at 50% 50vh); }
 }
 
+/* Hero letters climb up from behind her. */
+.rise { animation: rise 1s cubic-bezier(0.2, 0.9, 0.2, 1) backwards; }
+@keyframes rise { from { transform: translateY(110%) rotate(8deg); opacity: 0; } }
+
 /* Lenis */
 html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-stopped { overflow: clip; }
 
 @media (prefers-reduced-motion: reduce) {
-  .iris-in { animation: none; }
+  .iris-in, .rise { animation: none; }
   *, *::before, *::after { transition-duration: 0.01ms !important; }
 }

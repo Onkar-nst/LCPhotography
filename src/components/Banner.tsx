@@ -1,151 +1,79 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
+import { interpolate } from "motion/react";
+import lucia from "../assets/lucia-cutout.webp";
+import sky from "../assets/lucia-sky.jpg";
+import { ease, useScene } from "../lib/useScene";
 
-/** Any wide, sharp photo from the Supabase gallery works here. */
-const HERO = "https://hvxdwfpxeuygujjhznng.supabase.co/storage/v1/object/public/gallery/uploads/DSC_22b.jpg";
-const photo = "absolute inset-0 h-full w-full object-cover object-[72%_50%] sm:object-center";
+const NAME = ["Lucia", "Calderini"];
+/** The sky changes light as you scroll. Kept deep enough for the white name to stay readable. */
+const light = interpolate([0, 0.45, 0.9], ["#0b7f7b", "#6a2a94", "#c0245f"]);
 
-const WORDS = ["Lucia", "Calderini"];
-
-/** Rendered twice, once per layer, so the lens never cuts the name off. */
-function Name() {
-  return (
-    <div aria-hidden="true" className="gutter pointer-events-none absolute inset-x-0 top-[5.5rem] select-none text-paper sm:top-24">
-      <p className="mb-3 text-base font-medium sm:text-lg">Photography, based in Italy</p>
-      <div className="display flex flex-col text-[22vw] sm:flex-row sm:gap-[0.22em] sm:text-[12.5vw]" style={{ lineHeight: 0.84 }}>
-        {WORDS.map((word) => (
-          <span key={word} className="whitespace-nowrap">
-            {[...word].map((char, i) => (
-              <span key={i} data-letter className="inline-block">{char}</span>
-            ))}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
+/**
+ * The portrait in three layers: her sky, her name, then Lucia in front of it.
+ * Each moves by a different amount with the pointer and the scroll, which gives the depth.
+ */
 export default function Banner() {
   const section = useRef<HTMLElement>(null);
-  const stage = useRef<HTMLDivElement>(null);
-  const lens = useRef<HTMLDivElement>(null);
-  const ring = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLImageElement>(null);
+  const tint = useRef<HTMLDivElement>(null);
+  const name = useRef<HTMLDivElement>(null);
+  const front = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLDivElement>(null);
+  const look = useRef({ x: 0, y: 0, toX: 0, toY: 0 });
 
   useEffect(() => {
-    const root = section.current!;
-    const view = stage.current!;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const letters = [...view.querySelectorAll<HTMLElement>("[data-letter]")];
-    const photos = view.querySelectorAll<HTMLElement>("[data-photo]");
-    const half = letters.length / 2; // same letters in both copies
-
-    let w = 0, h = 0;
-    let centres: { x: number; y: number }[] = [];
-    let pointer: { x: number; y: number } | null = null;
-    let x = 0, y = 0, frame = 0;
-    const widths = new Array<number>(half).fill(-1);
-
-    const measure = () => {
-      w = view.clientWidth;
-      h = view.clientHeight;
-      letters.forEach((el) => (el.style.fontVariationSettings = ""));
-      widths.fill(-1);
-      const top = view.getBoundingClientRect().top;
-      centres = letters.slice(0, half).map((el) => {
-        const r = el.getBoundingClientRect();
-        return { x: r.left + r.width / 2, y: r.top - top + r.height / 2 };
-      });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const move = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      look.current.toX = e.clientX / innerWidth - 0.5;
+      look.current.toY = e.clientY / innerHeight - 0.5;
     };
-
-    const tick = (time: number) => {
-      const travel = root.offsetHeight - h;
-      const progress = Math.min(1, Math.max(0, -root.getBoundingClientRect().top / travel));
-      // Reach full aperture a little before the section lets go.
-      const open = Math.min(1, progress / 0.8);
-      const eased = open * open * (3 - 2 * open);
-
-      const t = still ? 0 : time / 1000;
-      const rest = pointer ?? {
-        x: w * (0.5 + 0.3 * Math.sin(t * 0.5)),
-        y: h * (0.52 + 0.2 * Math.sin(t * 0.83 + 1)),
-      };
-      const goalX = rest.x + (w / 2 - rest.x) * eased;
-      const goalY = rest.y + (h / 2 - rest.y) * eased;
-      const follow = still ? 1 : 0.12;
-      x += (goalX - x) * follow;
-      y += (goalY - y) * follow;
-
-      const base = Math.min(w, h) * 0.2;
-      const radius = base + (Math.hypot(w, h) * 0.6 - base) * eased;
-      lens.current!.style.clipPath = `circle(${radius}px at ${x}px ${y}px)`;
-      ring.current!.style.transform = `translate(${x - base}px, ${y - base}px)`;
-      ring.current!.style.width = ring.current!.style.height = `${base * 2}px`;
-      ring.current!.style.opacity = String(Math.max(0, 1 - open * 12));
-
-      // Both photos pull back together, so the lens stays lined up with what's behind it.
-      const zoom = still ? 1 : 1.15 - 0.15 * eased;
-      photos.forEach((el) => (el.style.transform = `scale(${zoom})`));
-
-      // Letters widen as the lens passes, like a change of focal length.
-      const spread = w * 0.1;
-      for (let i = 0; i < half; i++) {
-        const dx = centres[i].x - x;
-        const dy = (centres[i].y - y) * 0.6;
-        const near = still ? 0 : Math.exp(-(dx * dx + dy * dy) / (2 * spread * spread)) * (1 - eased);
-        const width = Math.round((75 + 50 * near) * 2) / 2;
-        if (width === widths[i]) continue;
-        widths[i] = width;
-        const value = `"wdth" ${width}, "wght" ${Math.round(700 + 200 * near)}`;
-        letters[i].style.fontVariationSettings = value;
-        letters[i + half].style.fontVariationSettings = value;
-      }
-      frame = requestAnimationFrame(tick);
-    };
-
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "touch") pointer = { x: e.clientX, y: e.clientY };
-    };
-    const onLeave = () => (pointer = null);
-
-    measure();
-    x = w * 0.62;
-    y = h * 0.4;
-    document.fonts.ready.then(measure);
-
-    // Only animate while the hero is on screen.
-    const seen = new IntersectionObserver(([entry]) => {
-      cancelAnimationFrame(frame);
-      if (entry.isIntersecting) frame = requestAnimationFrame(tick);
-    });
-    seen.observe(root);
-    window.addEventListener("resize", measure);
-    view.addEventListener("pointermove", onMove);
-    view.addEventListener("pointerleave", onLeave);
-    return () => {
-      cancelAnimationFrame(frame);
-      seen.disconnect();
-      window.removeEventListener("resize", measure);
-      view.removeEventListener("pointermove", onMove);
-      view.removeEventListener("pointerleave", onLeave);
-    };
+    window.addEventListener("pointermove", move);
+    return () => window.removeEventListener("pointermove", move);
   }, []);
 
+  const draw = useCallback((p: number) => {
+    if (!back.current || !tint.current || !name.current || !front.current || !foot.current) return;
+    const l = look.current;
+    l.x += (l.toX - l.x) * 0.06;
+    l.y += (l.toY - l.y) * 0.06;
+    const go = ease(p, 0, 1);
+
+    back.current.style.transform = `translate(${l.x * 24}px, ${l.y * 18}px) scale(${1.08 + go * 0.12})`;
+    tint.current.style.backgroundColor = light(p);
+    name.current.style.transform = `translate(${l.x * -22}px, ${l.y * -14 + go * innerHeight * 0.34}px)`;
+    name.current.style.letterSpacing = `${-0.02 + go * 0.05}em`;
+    front.current.style.transform = `translate(${l.x * -64}px, ${l.y * -30 + 16}px) scale(${1.02 + go * 0.3})`;
+    foot.current.style.opacity = String(1 - ease(p, 0.35, 0.7));
+  }, []);
+  useScene(section, draw);
+
   return (
-    <section ref={section} className="relative h-[230vh]">
+    <section ref={section} className="relative h-[210vh] bg-ink">
       <h1 className="sr-only">Lucia Calderini, photographer based in Italy</h1>
-      <div ref={stage} className="sticky top-0 h-screen overflow-hidden bg-ink">
-        <img data-photo src={HERO} alt="Wooden rowing boats moored beside a boathouse on an alpine lake" className={`${photo} brightness-75 contrast-110 grayscale`} />
-        <Name />
+      <div className="sticky top-0 isolate h-screen overflow-hidden bg-ink">
+        <img ref={back} src={sky} alt="" className="absolute inset-0 h-full w-full object-cover object-top will-change-transform" />
+        <div ref={tint} className="absolute inset-0 mix-blend-multiply" style={{ backgroundColor: "#0b7f7b" }} />
 
-        <div ref={lens} className="absolute inset-0 bg-ink" style={{ clipPath: "circle(0 at 50% 50%)" }}>
-          <img data-photo src={HERO} alt="" className={photo} />
-          <div className="absolute inset-x-0 top-0 h-3/5 bg-gradient-to-b from-ink/70 to-transparent" />
-          <Name />
+        <div ref={name} aria-hidden="true" className="display absolute inset-x-0 top-24 flex select-none flex-col items-center whitespace-nowrap text-[31vw] text-paper will-change-transform sm:top-[11vh] sm:flex-row sm:justify-center sm:gap-[0.2em] sm:text-[min(18.8vw,42vh)]" style={{ lineHeight: 0.84 }}>
+          {NAME.map((word, w) => (
+            <span key={word}>
+              {[...word].map((letter, i) => (
+                <span key={i} className="rise inline-block" style={{ animationDelay: `calc(var(--iris-delay, 0s) + ${0.35 + (w * 5 + i) * 0.045}s)` }}>{letter}</span>
+              ))}
+            </span>
+          ))}
         </div>
-        <div ref={ring} className="pointer-events-none absolute left-0 top-0 rounded-full border-2 border-paper" />
 
-        <div className="gutter absolute inset-x-0 bottom-8 sm:bottom-10">
-          <Link to="/#portfolio" className="btn bg-paper text-ink hover:bg-ink hover:text-paper">View Portfolio</Link>
+        <div ref={front} className="absolute inset-0 flex origin-bottom items-end justify-center will-change-transform">
+          <img src={lucia} alt="Lucia Calderini in a red top, looking up at the sky" className="aspect-[2000/1657] h-[91vh] w-auto max-w-none shrink-0 sm:h-[98vh]" draggable={false} />
+        </div>
+
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-ink to-transparent" />
+        <div ref={foot} className="gutter absolute inset-x-0 bottom-8 flex flex-col items-start justify-between gap-5 text-paper sm:bottom-10 sm:flex-row sm:items-end">
+          <p className="display text-[9vw] sm:text-[3.4vw]">Photography,<br />based in Italy</p>
+          <Link to="/#portfolio" className="btn bg-paper text-ink hover:bg-gold">View Portfolio</Link>
         </div>
       </div>
     </section>

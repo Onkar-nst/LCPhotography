@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { lockScroll, unlockScroll } from "../lib/scroll";
+import { hue, hueFor } from "../lib/colors";
 import { altFor } from "./PortfolioSection";
 import type { Photo } from "../lib/photos";
 
@@ -14,7 +15,7 @@ type Props = {
   onClose: () => void;
 };
 
-const control = "grid h-12 w-12 place-items-center rounded-full bg-paper text-ink transition-colors hover:bg-red hover:text-paper";
+const control = "grid h-12 w-12 place-items-center rounded-full bg-paper text-ink transition-colors hover:bg-gold";
 
 export default function ImageModal({ photos, start, origin, onClose }: Props) {
   const [[index, direction], setView] = useState<[number, number]>([start, 0]);
@@ -80,7 +81,7 @@ export default function ImageModal({ photos, start, origin, onClose }: Props) {
     >
       <div className="flex items-center justify-between p-4 sm:p-6">
         <p className="text-base font-medium tabular-nums" aria-live="polite">
-          {photo.category && <span className="mr-3 font-bold">{photo.category}</span>}
+          {photo.category && <span className="mr-3 font-bold" style={{ color: hue[hueFor(photo.category)] }}>{photo.category}</span>}
           {index + 1} / {photos.length}
         </p>
         <button type="button" onClick={onClose} className={control} aria-label="Close"><X size={22} /></button>

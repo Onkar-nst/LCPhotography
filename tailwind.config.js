@@ -3,12 +3,18 @@ export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
-      // Sampled from the portrait on the About page: sky, dress, hair.
+      // Keep in step with src/lib/colors.ts. Bright colours always carry ink text.
       colors: {
+        ink: '#0d0a12',
+        paper: '#f7f3ee',
+        red: '#ff4155',
+        gold: '#ffb321',
+        teal: '#1fc8b4',
+        pink: '#ff74b4',
+        leaf: '#a4dc3c',
+        // From the hero portrait, where the background is a pale sky.
         sky: '#b9cfcb',
-        red: '#b80f2a',
-        ink: '#1a1414',
-        paper: '#f3f6f5',
+        crimson: '#b80f2a',
       },
       fontFamily: { sans: ['"Mona Sans"', 'system-ui', 'sans-serif'] },
     },
