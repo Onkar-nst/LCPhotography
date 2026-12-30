@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { categoryOf } from "./categories";
 import { supabase } from "./supabase";
 import away from "../assets/hero-away.jpg";
 import toward from "../assets/About_image.jpg";
@@ -21,21 +22,41 @@ const samples: Photo[] = [
   [toward, "Portrait", "4/5", "50% 50%"],
   [away, "Street", "3/2", "100% 40%"],
   [away, "Portrait", "3/4", "88% 40%"],
-  [toward, "Utsav", "1/1", "60% 60%"],
+  [toward, "Nature", "1/1", "60% 60%"],
   [away, "Street", "4/5", "5% 50%"],
   [toward, "Portrait", "3/4", "42% 50%"],
   [toward, "Street", "3/2", "0% 90%"],
-  [away, "Utsav", "1/1", "80% 100%"],
-  [toward, "Utsav", "4/5", "100% 50%"],
+  [away, "Nature", "1/1", "80% 100%"],
+  [toward, "Nature", "4/5", "100% 50%"],
   [away, "Portrait", "4/5", "75% 50%"],
   [toward, "Street", "1/1", "0% 0%"],
-  [away, "Utsav", "3/2", "30% 60%"],
+  [away, "Nature", "3/2", "30% 60%"],
 ].map(([url, category, aspect, position], i) => ({
   id: `sample-${i}`,
   url,
   category,
   crop: { aspect, position },
 }));
+
+let rows: Promise<Photo[]> | undefined;
+
+/**
+ * Every row, newest first, with its category corrected. Fetched once and shared, because
+ * corrected categories can't be filtered in the query. Rejects on failure so it can be retried.
+ */
+function allPhotos(): Promise<Photo[]> {
+  if (!supabase) return usingSamples ? Promise.resolve(samples) : Promise.reject(new Error("Supabase is not configured"));
+  const db = supabase;
+  rows ??= (async () => {
+    const { data, error } = await db.from("images").select("id, url, category").order("id", { ascending: false });
+    if (error) throw new Error(error.message);
+    return (data as Photo[]).map((p) => ({ ...p, category: categoryOf(p.url, p.category) }));
+  })().catch((error) => {
+    rows = undefined;
+    throw error;
+  });
+  return rows;
+}
 
 /** Categories come from the table itself, so new ones appear without a code change. */
 export function useCategories() {
@@ -51,17 +72,7 @@ export function useCategories() {
       if (live) setCounts(next);
     };
 
-    if (supabase) {
-      supabase
-        .from("images")
-        .select("category")
-        .then(({ data, error }) => {
-          if (error) console.error("Could not load categories:", error.message);
-          else tally(data);
-        });
-    } else if (usingSamples) {
-      tally(samples);
-    }
+    allPhotos().then(tally, (error) => console.error("Could not load categories:", error.message));
     return () => {
       live = false;
     };
@@ -82,31 +93,17 @@ export function usePhotos(category: string) {
     const have = cache.current.get(cat)?.photos ?? [];
     setStatus("loading");
 
-    let next: Page;
-    if (supabase) {
-      let query = supabase
-        .from("images")
-        .select("id, url, category")
-        .order("id", { ascending: false })
-        .range(have.length, have.length + PAGE_SIZE - 1);
-      if (cat !== ALL) query = query.eq("category", cat);
-
-      const { data, error } = await query;
-      if (error) {
-        console.error("Could not load photographs:", error.message);
-        if (current.current === cat) setStatus("error");
-        return;
-      }
-      // Dedupe: StrictMode and quick filter changes can request a page twice.
-      const seen = new Set(have.map((p) => p.id));
-      const fresh = (data as Photo[]).filter((p) => !seen.has(p.id));
-      next = { photos: [...have, ...fresh], done: data.length < PAGE_SIZE };
-    } else if (usingSamples) {
-      next = { photos: samples.filter((p) => cat === ALL || p.category === cat), done: true };
-    } else {
-      setStatus("error");
+    let all: Photo[];
+    try {
+      all = await allPhotos();
+    } catch (error) {
+      console.error("Could not load photographs:", (error as Error).message);
+      if (current.current === cat) setStatus("error");
       return;
     }
+    const matching = cat === ALL ? all : all.filter((p) => p.category === cat);
+    const end = have.length + PAGE_SIZE;
+    const next: Page = { photos: matching.slice(0, end), done: end >= matching.length };
 
     cache.current.set(cat, next);
     if (current.current === cat) {

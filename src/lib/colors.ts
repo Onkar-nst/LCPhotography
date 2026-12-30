@@ -15,6 +15,6 @@ export const deep = {
 };
 export type Hue = keyof typeof hue;
 
-const byCategory: Record<string, Hue> = { Portrait: "red", Street: "teal", Animal: "leaf", Utsav: "gold" };
+const byCategory: Record<string, Hue> = { Portrait: "red", Street: "teal", Animal: "leaf", Nature: "gold", Food: "pink" };
 /** Every category keeps one colour across the site; unknown ones are pink. */
 export const hueFor = (category?: string | null): Hue => byCategory[(category ?? "").trim()] ?? "pink";

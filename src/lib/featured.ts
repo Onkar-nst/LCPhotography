@@ -17,14 +17,14 @@ export const featured = [
   { file: "DSC_1g.jpg", word: "Street" },
   { file: "DSC_9825.jpg", word: "Street" },
   { file: "DSC_9379.jpg", word: "Street" },
+  { file: "DSC_8451.jpg", word: "Street" },
+  { file: "DSC_7558.jpg", word: "Street" },
+  { file: "DSC_9452.jpg", word: "Street" },
   { file: "DSC_9351.jpg", word: "Animal" },
   { file: "DSC_0907.jpg", word: "Animal" },
   { file: "DSC_0680.jpg", word: "Animal" },
-  { file: "DSC_8451.jpg", word: "Utsav" },
-  { file: "DSC_7558.jpg", word: "Utsav" },
-  { file: "DSC_0322.jpg", word: "Utsav" },
-  { file: "DSC_9452.jpg", word: "Utsav" },
-  { file: "DSC_1730.jpg", word: "Utsav" },
+  { file: "DSC_0322.jpg", word: "Nature" },
+  { file: "DSC_1730.jpg", word: "Nature" },
 ];
 
 /** Shown as the story after the wall, in this order. */
@@ -117,8 +117,8 @@ export type Focal = { file: string; focus: [number, number]; alt: string };
 export const reel: (Focal & { title: string; category: string })[] = [
   { file: "DSC_9351.jpg", focus: [68, 53], title: "The stare", category: "Animal", alt: "A cat with golden eyes looking straight into the lens" },
   { file: "DSC_0075_fin.jpg", focus: [42, 32], title: "The glance", category: "Portrait", alt: "Profile of a woman looking out of a dark interior" },
-  { file: "DSC_22b.jpg", focus: [72, 69], title: "The stillness", category: "Utsav", alt: "Wooden boats moored beside a boathouse on an alpine lake" },
-  { file: "DSC_0907.jpg", focus: [62, 31], title: "The drift", category: "Utsav", alt: "Koi swimming in black water" },
+  { file: "DSC_22b.jpg", focus: [72, 69], title: "The stillness", category: "Nature", alt: "Wooden boats moored beside a boathouse on an alpine lake" },
+  { file: "DSC_0907.jpg", focus: [62, 31], title: "The drift", category: "Animal", alt: "Koi swimming in black water" },
   { file: "DSC_3429.jpg", focus: [47, 34], title: "The pause", category: "Portrait", alt: "A woman in pale linen standing at a turquoise door" },
   { file: "DSC_0467.jpg", focus: [37, 37], title: "The way home", category: "Portrait", alt: "A person in a conical straw hat seen from behind" },
   { file: "DSC_7713.jpg", focus: [46, 38], title: "The horizon", category: "Portrait", alt: "Two people sitting on the crest of a sand dune" },
