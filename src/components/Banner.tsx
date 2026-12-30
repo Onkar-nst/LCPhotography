@@ -72,7 +72,7 @@ export default function Banner() {
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-ink to-transparent" />
         <div ref={foot} className="gutter absolute inset-x-0 bottom-8 flex flex-col items-start justify-between gap-5 text-paper sm:bottom-10 sm:flex-row sm:items-end">
-          <p className="display text-[9vw] sm:text-[3.4vw]">Photography,<br />based in Italy</p>
+          <p className="display text-[9vw] sm:text-[3.4vw]">Photographer,<br />based in Italy</p>
           <Link to="/#portfolio" className="btn bg-paper text-ink hover:bg-gold">View Portfolio</Link>
         </div>
       </div>
